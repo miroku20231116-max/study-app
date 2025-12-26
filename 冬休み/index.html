@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>学習管理 v16</title>
+    <style>
+        :root { --bg: #f5f7fa; --boki: #2563eb; --zasho: #16a34a; --thesis: #ea580c; --accent: #7c3aed; --card: #ffffff; }
+        body { font-family: -apple-system, sans-serif; background: var(--bg); margin: 0; padding: 12px; color: #1e293b; }
+        .card { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        .goal-header { text-align: center; padding: 10px 0; }
+        .goal-num { font-size: 3rem; font-weight: 900; color: var(--accent); line-height: 1; }
+        .sub-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .sub-title { font-size: 0.85rem; font-weight: 800; margin-bottom: 2px; }
+        .page-box { font-size: 0.75rem; background: #fff9db; padding: 8px; border-radius: 6px; margin: 6px 0; border: 1px solid #fde047; }
+        button { width: 100%; padding: 14px; border: none; border-radius: 10px; color: white; font-weight: 700; cursor: pointer; font-size: 0.95rem; }
+        .btn-boki { background: var(--boki); }
+        .btn-zasho { background: var(--zasho); }
+        .btn-thesis { background: var(--thesis); }
+        .btn-util { background: #64748b; font-size: 0.75rem; padding: 10px; margin-top: 5px; }
+
+        /* 一覧表示用のスタイル */
+        .syllabus-item { border-bottom: 1px solid #eee; padding: 10px 0; cursor: pointer; }
+        .syllabus-content { display: none; background: #f8fafc; padding: 10px; border-radius: 8px; font-size: 0.8rem; margin-top: 5px; }
+        .done-mark { color: var(--zasho); font-weight: bold; margin-right: 5px; }
+
+        .timer-range-display { background: #f8fafc; border-radius: 10px; padding: 15px; margin-bottom: 20px; border: 2px dashed #cbd5e1; }
+        .timer-val { font-size: 3.5rem; font-weight: 800; text-align: center; margin: 15px 0; font-family: monospace; color: #be185d; }
+        .memo-input { width: 100%; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px; box-sizing: border-box; font-size: 0.9rem; margin-bottom: 15px; }
+        
+        .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 1000; overflow-y: auto; padding: 20px 10px; }
+        .modal-inner { background: white; border-radius: 16px; padding: 20px; max-width: 500px; margin: 0 auto; }
+        #congrats-overlay { display: none; position: fixed; inset: 0; background: rgba(124,58,237,0.98); z-index: 2000; color: white; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 20px; }
+    </style>
+</head>
+<body>
+
+    <div id="congrats-overlay">
+        <div style="font-size:5rem;">🎉</div>
+        <h1 style="font-size:2rem; margin:10px 0;">目標達成！</h1>
+        <p id="congrats-txt" style="font-size:1.1rem; opacity:0.9;"></p>
+        <button onclick="this.parentElement.style.display='none'" style="background:white; color:var(--accent); width:180px; margin-top:30px;">閉じる</button>
+    </div>
+
+    <div class="goal-header">
+        <div class="goal-sub" style="font-size:0.8rem; font-weight:bold; color:#64748b;">今日のノルマ達成まで</div>
+        <div class="goal-num" id="today-rem">あと 0 コマ</div>
+        <div style="font-size:0.75rem; color:#94a3b8;" id="today-done-text">0 / 0 消化</div>
+    </div>
+
+    <div class="sub-grid">
+        <div class="card">
+            <div class="sub-title" style="color:var(--boki);">簿記論</div>
+            <div id="boki-label" style="font-size:0.7rem; font-weight:bold;"></div>
+            <div id="boki-title" style="font-size:0.75rem; font-weight:bold; height:2.2em; overflow:hidden;"></div>
+            <div class="page-box">
+                <span style="color:#be185d; font-weight:bold;">教科書</span> <span id="boki-txt"></span><br>
+                <span style="color:#be185d; font-weight:bold;">問題集</span> <span id="boki-prob"></span>
+            </div>
+            <button class="btn-boki" onclick="startTimer('簿記論')">開始</button>
+        </div>
+        <div class="card">
+            <div class="sub-title" style="color:var(--zasho);">財表</div>
+            <div id="zasho-label" style="font-size:0.7rem; font-weight:bold;"></div>
+            <div id="zasho-title" style="font-size:0.75rem; font-weight:bold; height:2.2em; overflow:hidden;"></div>
+            <div class="page-box">
+                <span style="color:#be185d; font-weight:bold;">教科書</span> <span id="zasho-txt"></span><br>
+                <span style="color:#be185d; font-weight:bold;">問題集</span> <span id="zasho-prob"></span>
+            </div>
+            <button class="btn-zasho" onclick="startTimer('財務諸表論')">開始</button>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="sub-title" style="color:var(--thesis);">大学 卒論</div>
+        <button class="btn-thesis" onclick="startTimer('卒論')">開始</button>
+    </div>
+
+    <button class="btn-util" style="background:var(--accent); font-size:1rem; padding:15px; margin-bottom:10px;" onclick="toggleModal('syllabus-modal')">📖 全30コマの範囲一覧を確認</button>
+
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
+        <button class="btn-util" onclick="toggleModal('cal-modal')">📅 カレンダー</button>
+        <button class="btn-util" onclick="showReport()">📈 レポート</button>
+    </div>
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px; margin-top:8px;">
+        <button class="btn-util" style="background:#adb5bd;" onclick="toggleModal('history-modal')">履歴管理</button>
+        <button class="btn-util" style="background:#adb5bd;" onclick="toggleModal('backup-modal')">バックアップ</button>
+    </div>
+
+    <div id="syllabus-modal" class="modal"><div class="modal-inner">
+        <h2>全30コマ 範囲一覧</h2>
+        <div style="display:flex; border-bottom:2px solid #eee; margin-bottom:10px;">
+            <div id="tab-boki" style="padding:10px; cursor:pointer; font-weight:bold; border-bottom:3px solid var(--boki);" onclick="renderSyllabus('boki')">簿記論</div>
+            <div id="tab-zasho" style="padding:10px; cursor:pointer; font-weight:bold; color:#999;" onclick="renderSyllabus('zasho')">財務諸表論</div>
+        </div>
+        <div id="syllabus-list" style="max-height:400px; overflow-y:auto;"></div>
+        <button class="btn-util" onclick="toggleModal('syllabus-modal')" style="width:100%; margin-top:15px;">閉じる</button>
+    </div></div>
+
+    <div id="timer-modal" class="modal" style="background:white;">
+        <div class="modal-inner" style="box-shadow:none; text-align:center; padding-top:10px;">
+            <div id="timer-head" style="font-weight:bold; font-size:1.1rem; margin-bottom:15px;"></div>
+            <div id="timer-range-area" class="timer-range-display">
+                <div style="font-size:0.7rem; color:#64748b;">📘 教科書 / 📝 問題集</div>
+                <div id="timer-range-val" style="font-size:1rem; font-weight:bold; margin-top:5px;"></div>
+            </div>
+            <div class="timer-val" id="timer-display">00:00:00</div>
+            <textarea id="study-memo" class="memo-input" placeholder="メモを残せます..."></textarea>
+            <button style="background:#f59e0b; margin-bottom:10px;" id="pause-btn" onclick="togglePause()">休憩</button>
+            <button style="background:#dc3545; height:60px;" onclick="stopTimer()">保存して終了</button>
+            <button style="background:none; color:#94a3b8; margin-top:10px;" onclick="cancelTimer()">破棄</button>
+        </div>
+    </div>
+
+    <div id="cal-modal" class="modal"><div class="modal-inner"><h2>カレンダー</h2><div id="cal-dual-view"></div><button class="btn-util" onclick="toggleModal('cal-modal')" style="width:100%; margin-top:15px;">閉じる</button></div></div>
+    <div id="backup-modal" class="modal"><div class="modal-inner"><h2>バックアップ</h2><textarea id="backup-text" style="width:100%; height:80px; font-size:0.7rem;"></textarea><button onclick="exportData()" style="background:var(--accent); margin:10px 0;">書出し</button><button onclick="importData()" style="background:var(--zasho);">読込み</button><button class="btn-util" onclick="toggleModal('backup-modal')" style="width:100%; margin-top:10px;">閉じる</button></div></div>
+    <div id="history-modal" class="modal"><div class="modal-inner"><h2>履歴修正</h2><div style="max-height:300px; overflow-y:auto;"><table id="history-list" style="width:100%; font-size:0.7rem;"></table></div><button class="btn-util" onclick="toggleModal('history-modal')" style="width:100%; margin-top:10px;">閉じる</button></div></div>
+    <div id="report-modal" class="modal"><div class="modal-inner"><h2>総合レポート</h2><div id="report-content" style="font-size:0.85rem; line-height:1.7;"></div><button class="btn-util" onclick="toggleModal('report-modal')" style="width:100%; margin-top:10px;">閉じる</button></div></div>
+
+<script>
+    const TOTAL_KOMMA = 30;
+    const END_DATE = new Date(2026, 0, 22);
+    const HOLIDAYS = 5;
+
+    const BOKI_DATA = [{t:"簿記の概要I",txt:"P.2-37, 40-42",prob:"1-10"},{t:"現金預金I・商品",txt:"P.38-39, 44-54",prob:"11-21"},{t:"債権債務I・固定I",txt:"P.76-79, 92",prob:"22-27"},{t:"現金預金I・貸倒・給料",txt:"P.55-64, 200-216",prob:"28-36"},{t:"給料・税金・純資産I",txt:"P.232-235, 242-265",prob:"37-43"},{t:"債権債務I・退職給付I",txt:"P.80-91, 298-316",prob:"44-51"},{t:"確認テスト1",txt:"制限時間100分",prob:"総復習"},{t:"商品売買I・固定I",txt:"P.114-132, 177-191",prob:"1-7"},{t:"商品・有価証券I",txt:"P.133-145, 332-351",prob:"8-18"},{t:"現金預金I・社債I・税効果",txt:"P.65-68, 320-329",prob:"19-26"},{t:"商品売買I",txt:"P.146-152",prob:"27-31"},{t:"純資産I・割引現在価値",txt:"P.266-290, 384-389",prob:"32-33"},{t:"純資産I・有価証券I",txt:"P.292-296, 352-370",prob:"34-38"},{t:"貸倒I・減価償却・繰延",txt:"P.218-223, 396-414",prob:"39-43"},{t:"確認テスト2",txt:"制限時間120分",prob:"総復習"},{t:"現金預金II・リースI",txt:"P.2-26, 38-46",prob:"1-7"},{t:"外貨建I・退職給付II",txt:"P.48-61, 84-89",prob:"8-12"},{t:"外貨建I・新株・試用",txt:"P.62-70, 114-125",prob:"13-17"},{t:"退職給付II",txt:"P.90-104",prob:"18-23"},{t:"本支店I・商品売買II",txt:"P.146-161, 190-211",prob:"24-30"},{t:"外貨建I・試用・本支店",txt:"P.71-77, 138-144",prob:"31-39"},{t:"新株・圧縮・除去債務",txt:"P.126-128, 214-233",prob:"40-45"},{t:"確認テスト3",txt:"制限時間120分",prob:"総復習"},{t:"本支店I・除去・委託",txt:"P.176-187, 234-269",prob:"1-9"},{t:"組織再編I",txt:"P.272-284",prob:"9-14"},{t:"リースI・連結I",txt:"P.28-35, 292-319",prob:"10-19"},{t:"外貨I・連結I・製造業",txt:"P.78-82, 320-340",prob:"15-23"},{t:"会計変更・CF・有価II",txt:"P.342-377",prob:"22-30"},{t:"確認テスト4",txt:"制限時間120分",prob:"総復習"},{t:"組織再編I・ソフト・減損",txt:"P.285-289, 380-407",prob:"28-37"}];
+    const ZASHO_DATA = [{t:"財務諸表作成の基礎",txt:"P.1-11, 17-25",prob:"1-6"},{t:"注記・関係会社・現金預金",txt:"P.12-13, 26-43",prob:"7-17"},{t:"貸倒損失I・解き方",txt:"P.167-181, 186",prob:"18-22"},{t:"現金預金・貸倒I",txt:"P.44-58, 182-190",prob:"23-31"},{t:"債権債務・棚卸I・引当金",txt:"P.83-84, 109-113",prob:"32-37"},{t:"固定I・株主資本I",txt:"P.115-141, 325-330",prob:"38-49"},{t:"確認テスト1",txt:"制限時間75分",prob:"50-52"},{t:"税金I・有価証券I・社債",txt:"P.219-229, 276-282",prob:"1-9"},{t:"固定II・株主資本I",txt:"P.151-157, 332-336",prob:"10-15"},{t:"給料・税金I・有価I・社債",txt:"P.198-201, 230-235",prob:"16-27"},{t:"税効果会計I",txt:"P.237-256",prob:"28-31"},{t:"注記・株主資本II・現在価値",txt:"P.16, 159-165, 346",prob:"32-43"},{t:"固定I・固定V(減損)",txt:"P.142-145, 373-387",prob:"44-48"},{t:"有価II・貸倒II(CF)",txt:"P.299-323, 389-393",prob:"49-58"},{t:"確認テスト2",txt:"制限時間95分",prob:"59"},{t:"外貨建I・補助金・繰延",txt:"P.1-13, 35-44",prob:"1-11"},{t:"棚卸II・退職給付II",txt:"P.69-75, 81-87",prob:"12-13"},{t:"棚卸II・リースI",txt:"P.76-79, 109-124",prob:"14-23"},{t:"外貨II・金融商品I",txt:"P.15-22, 125-127",prob:"24-25"},{t:"外貨II・退職給付II",txt:"P.23-29, 88-93",prob:"26-29"},{t:"退職給付II・金融商品I",txt:"P.94-108, 128-131",prob:"30-37"},{t:"会計変更I・新株予約権",txt:"P.141-163",prob:"38-45"},{t:"確認テスト3",txt:"制限時間95分",prob:"総復習"},{t:"製造業・研究開発費",txt:"P.165-186",prob:"1-8"},{t:"外貨II・外貨III(有価)",txt:"P.30-33, 187-201",prob:"9-11"},{t:"固定VI(圧縮記帳)",txt:"P.45-51",prob:"12-13"},{t:"ストック・オプション",txt:"P.203-211",prob:"14"},{t:"CF計算書",txt:"P.213-231",prob:"15-18"},{t:"確認テスト4",txt:"制限時間95分",prob:"19-20"},{t:"金融商品I・株主資本III",txt:"P.132-139, 233-243",prob:"21-24"}];
+
+    let stats = JSON.parse(localStorage.getItem('study_stats_v16')) || { boki: 0, zasho: 0, history: [] };
+    let timerInt, startTime, pauseElapsed = 0, isPaused = false, curSub = "";
+
+    function updateUI() {
+        const totalDone = stats.boki + stats.zasho;
+        const now = new Date();
+        const diffDays = Math.ceil((END_DATE - now) / (1000 * 60 * 60 * 24));
+        const activeDays = Math.max(1, diffDays - HOLIDAYS);
+        const rem = 60 - totalDone;
+        const daily = rem / activeDays;
+        const tStr = new Date().toLocaleDateString('ja-JP');
+        const doneT = stats.history.filter(h => h.date === tStr && h.subject !== '卒論').length;
+        const goal = Math.ceil(daily + (doneT > 0 ? (doneT / activeDays) : 0));
+        const remToday = Math.max(0, goal - doneT);
+        document.getElementById('today-rem').innerText = remToday > 0 ? `あと ${remToday} コマ` : "達成！";
+        document.getElementById('today-done-text').innerText = `${doneT} / ${goal} 消化 (残り全体:${rem}コマ)`;
+        renderSub('boki', stats.boki, BOKI_DATA);
+        renderSub('zasho', stats.zasho, ZASHO_DATA);
+        localStorage.setItem('study_stats_v16', JSON.stringify(stats));
+    }
+
+    function renderSub(id, val, data) {
+        const idx = Math.min(val, 29);
+        document.getElementById(`${id}-label`).innerText = val < 30 ? `第 ${val+1} コマ` : "完了";
+        document.getElementById(`${id}-title`).innerText = data[idx].t;
+        document.getElementById(`${id}-txt`).innerText = data[idx].txt;
+        document.getElementById(`${id}-prob`).innerText = data[idx].prob;
+    }
+
+    // 範囲一覧のレンダリング
+    function renderSyllabus(sub) {
+        const list = document.getElementById('syllabus-list');
+        const data = (sub === 'boki' ? BOKI_DATA : ZASHO_DATA);
+        const currentDone = (sub === 'boki' ? stats.boki : stats.zasho);
+        
+        document.getElementById('tab-boki').style.color = (sub === 'boki' ? 'black' : '#999');
+        document.getElementById('tab-boki').style.borderBottom = (sub === 'boki' ? '3px solid var(--boki)' : 'none');
+        document.getElementById('tab-zasho').style.color = (sub === 'zasho' ? 'black' : '#999');
+        document.getElementById('tab-zasho').style.borderBottom = (sub === 'zasho' ? '3px solid var(--zasho)' : 'none');
+
+        list.innerHTML = data.map((d, i) => `
+            <div class="syllabus-item" onclick="toggleSyllabusDetail(${i})">
+                <span class="done-mark">${i < currentDone ? '✅' : '・'}</span>
+                <b>第${i+1}コマ</b>: ${d.t}
+                <div id="syllabus-detail-${i}" class="syllabus-content">
+                    📖 教科書: ${d.txt}<br>📝 問題集: ${d.prob}
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function toggleSyllabusDetail(idx) {
+        const el = document.getElementById(`syllabus-detail-${idx}`);
+        el.style.display = (el.style.display === 'block' ? 'none' : 'block');
+    }
+
+    function startTimer(s) {
+        curSub = s; startTime = new Date(); pauseElapsed = 0; isPaused = false;
+        document.getElementById('timer-modal').style.display = 'block';
+        document.getElementById('timer-head').innerText = s + " 学習中";
+        const data = (s === '簿記論' ? BOKI_DATA : ZASHO_DATA);
+        const val = (s === '簿記論' ? stats.boki : stats.zasho);
+        if (s !== '卒論') {
+            document.getElementById('timer-range-area').style.display = 'block';
+            document.getElementById('timer-range-val').innerText = `T: ${data[val].txt} / P: ${data[val].prob}`;
+        } else {
+            document.getElementById('timer-range-area').style.display = 'none';
+        }
+        timerInt = setInterval(() => {
+            if (!isPaused) {
+                const d = new Date(new Date() - startTime + pauseElapsed);
+                document.getElementById('timer-display').innerText = String(d.getUTCHours()).padStart(2,'0')+":"+String(d.getUTCMinutes()).padStart(2,'0')+":"+String(d.getUTCSeconds()).padStart(2,'0');
+            }
+        }, 1000);
+    }
+
+    function stopTimer() {
+        clearInterval(timerInt);
+        const tStr = new Date().toLocaleDateString('ja-JP');
+        let title = "卒論";
+        if(curSub === '簿記論') { title = `${stats.boki+1} ${BOKI_DATA[Math.min(stats.boki,29)].t}`; stats.boki++; } 
+        else if(curSub === '財務諸表論') { title = `${stats.zasho+1} ${ZASHO_DATA[Math.min(stats.zasho,29)].t}`; stats.zasho++; }
+        stats.history.push({id:Date.now(), date:tStr, subject:curSub, title:title, time:document.getElementById('timer-display').innerText, memo:document.getElementById('study-memo').value});
+        document.getElementById('timer-modal').style.display = 'none';
+        updateUI();
+    }
+
+    function togglePause() { if (!isPaused) { pauseElapsed += (new Date() - startTime); isPaused = true; document.getElementById('pause-btn').innerText = "再開"; } else { startTime = new Date(); isPaused = false; document.getElementById('pause-btn').innerText = "休憩"; } }
+    function cancelTimer() { if(confirm("破棄しますか？")) { clearInterval(timerInt); document.getElementById('timer-modal').style.display = 'none'; } }
+    function toggleModal(id) { document.getElementById(id).style.display = document.getElementById(id).style.display === 'block' ? 'none' : 'block'; if(id === 'syllabus-modal') renderSyllabus('boki'); if(id === 'cal-modal') renderDualCalendar(); if(id === 'history-modal') renderHistory(); }
+    function renderDualCalendar() {
+        const container = document.getElementById('cal-dual-view'); container.innerHTML = "";
+        [11, 0].forEach(mIdx => {
+            const y = (mIdx === 0 ? 2026 : 2025);
+            let h = `<h3 style="font-size:0.8rem; margin:10px 0;">${y}年 ${mIdx+1}月</h3><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px;">`;
+            "日月火水木金土".split("").forEach(d => h += `<b style="font-size:0.6rem;text-align:center;">${d}</b>`);
+            const s = new Date(y, mIdx, 1).getDay(); const e = new Date(y, mIdx + 1, 0).getDate();
+            for(let i=0; i<s; i++) h += "<div></div>";
+            for(let d=1; d<=e; d++) {
+                const ds = `${y}/${mIdx+1}/${d}`; const items = stats.history.filter(it => it.date === ds);
+                h += `<div class="cal-cell">${d}${items.map(it => {
+                    let c = it.subject==='卒論'?'var(--thesis)':(it.subject==='簿記論'?'var(--boki)':'var(--zasho)');
+                    return `<div style="font-size:0.5rem; border-radius:2px; color:white; margin-top:1px; background:${c}; overflow:hidden; white-space:nowrap;" onclick="alert('${it.title}\\n時間：${it.time}\\nメモ：${it.memo || 'なし'}')">${it.title}</div>`;
+                }).join("")}</div>`;
+            }
+            container.innerHTML += h + `</div>`;
+        });
+    }
+    function renderHistory() {
+        const l = document.getElementById('history-list');
+        l.innerHTML = stats.history.slice().reverse().map(h => `<tr style="border-bottom:1px solid #eee;"><td>${h.date}</td><td>${h.subject.substring(0,2)}</td><td>${h.time}</td><td><button onclick="delRec(${h.id})" style="background:#dc3545; padding:4px;">削</button></td></tr>`).join('');
+    }
+    function delRec(id) { if(confirm("削除します。")) { const r = stats.history.find(x => x.id === id); if(r.subject === '簿記論') stats.boki--; else if(r.subject === '財務諸表論') stats.zasho--; stats.history = stats.history.filter(x => x.id !== id); updateUI(); renderHistory(); } }
+    function exportData() { document.getElementById('backup-text').value = btoa(unescape(encodeURIComponent(JSON.stringify(stats)))); alert("出力完了！"); }
+    function importData() { try { const data = JSON.parse(decodeURIComponent(escape(atob(document.getElementById('backup-text').value)))); if(confirm("復元しますか？")) { stats = data; updateUI(); alert("復元完了！"); } } catch(e) { alert("形式エラー"); } }
+    function showReport() {
+        const getD = (s) => { let sec = 0, c = 0; stats.history.filter(h => h.subject === s).forEach(h => { const p = h.time.split(':'); sec += (+p[0]*3600)+(+p[1]*60)+(+p[2]); c++; }); return {h:Math.floor(sec/3600), m:Math.floor((sec%3600)/60), count:c, s:sec}; };
+        const b = getD('簿記論'), z = getD('財務諸表論'), t = getD('卒論');
+        document.getElementById('report-content').innerHTML = `📘 簿記： ${b.h}時間${b.m}分 (${b.count}コマ)<br>📗 財表： ${z.h}時間${z.m}分 (${z.count}コマ)<br>🎓 卒論： ${t.h}時間${t.m}分<br>🔥 合計： ${Math.floor((b.s+z.s+t.s)/3600)}時間${Math.floor(((b.s+z.s+t.s)%3600)/60)}分`;
+        toggleModal('report-modal');
+    }
+    updateUI();
+</script>
+</body>
+</html>
